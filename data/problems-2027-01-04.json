@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "week_start": "2027-01-04",
+  "problems": [
+    {
+      "id": "2027-01-04-kv-safe-to-drop",
+      "date": "2027-01-04",
+      "field": "AI/ML",
+      "subtopic": "KV caching",
+      "type": "active",
+      "title": "Which cache entries can a model afford to forget?",
+      "minutes": 15,
+      "context": "A transformer generating text stores a key and a value for every past token in each attention head. This KV cache grows linearly with context length and often limits long-context serving. Eviction keeps only a subset $S$ of the entries.\n\nFor one head and one query $i$, with logits $\\ell_{ij}$ (scaled query-key dot products) and values $v_j$, attention outputs\n\n$$o_i=\\sum_j a_{ij}v_j,\\qquad a_{ij}=\\frac{e^{\\ell_{ij}}}{\\sum_m e^{\\ell_{im}}}.$$\n\nAfter eviction, the softmax is taken over $S$ only.\n\nMany methods rank entries by the attention they received from past queries. A newer line of work learns a score from each token's hidden state. Since keep-or-drop is not differentiable, training uses a soft gate $g_j\\ge 0$, with $g_j=0$ meaning removed. At test time the top-scoring entries are kept.\n\nThe open practical issue: what should the score measure, and how should it be trained so that soft gates during training behave like real deletion later?",
+      "statement": "(a) Remove a set $R$ of entries holding total attention mass $m=\\sum_{j\\in R}a_{ij}<1$. Derive the exact change in $o_i$. When is a heavily attended entry safe to drop, and a lightly attended one unsafe?\n\n(b) You train the scorer with gates $g_j$, using a loss that compares the gated model's predictions with the data. Where in the attention formula should $g_j$ go, and what failure of training do you then expect?",
+      "hints": [
+        "Think of attention as a weighted average. Removing items changes an average according to how different they are from it.",
+        "Write $o_i$ as a mixture of the average value over $R$ and the average over the kept entries. For (b), compare multiplying $a_{ij}$ by $g_j$ before and after normalisation.",
+        "Solve the mixture for the kept-set average. For (b), ask what the gated output is when every $g_j$ equals the same number."
+      ],
+      "reveal": {
+        "answer": "**Derived.** Let $\\bar v_R=\\sum_{j\\in R}a_{ij}v_j/m$. Then $o_i=m\\bar v_R+(1-m)o_i^S$, so\n\n$$o_i^S-o_i=\\frac{m}{1-m}\\,(o_i-\\bar v_R).$$\n\nA heavily attended entry costs nothing if its value equals the current output. A lightly attended one can matter if its value is far from $o_i$. Attention mass scales the error but does not decide it.\n\nFor (b), the gate belongs inside the normalisation: $a_{ij}g_j/\\sum_m a_{im}g_m$, which is the same as adding $\\log g_j$ to the logit. Binary gates then reproduce deletion exactly. A gate on the output, $\\sum_j a_{ij}g_jv_j$, leaves the removed key in the denominator. But a constant gate cancels, so equal scores reproduce full attention and the loss gives little reason to rank anything.\n\n**Shown by experiment** (Gu et al., 2026). Naive training collapses in this way. In a small pilot (Qwen3-0.6B, 75% compression) it scored 4.33 against 70.01 for full attention. Always keeping attention sinks and a recent window, distilling from the full model, and splitting the budget across heads by attention mass raised it to 67.60. On Qwen3-8B the method ended 3.72 points below the full cache on RULER 8K and 1.36 below on LongBench.\n\n**My view.** The formula covers one query and one head. A real score must predict the damage to future queries after the heads are mixed, and nobody can compute that exactly at eviction time.",
+        "key_ideas": [
+          "Deletion error is $\\frac{m}{1-m}\\|o_i-\\bar v_R\\|$: redundancy is different from relevance",
+          "An additive logit bias is the faithful relaxation of removing a key",
+          "A constant gate cancels in the softmax, so dense attention is an easy solution",
+          "Entries interact, so scoring them one at a time can miss that two copies are jointly needed"
+        ],
+        "push_further": [
+          "Can a scorer be trained to predict the error norm above over a distribution of likely future queries, and does that beat attention mass at equal budget?",
+          "Set-valued eviction: how much is lost by independent per-token scores compared with greedy selection that updates after each removal?"
+        ],
+        "sources": [
+          {"title": "The Gating Mechanism of KV Cache Eviction", "url": "https://arxiv.org/html/2611.07605", "year": 2026}
+        ]
+      }
+    },
+    {
+      "id": "2027-01-05-two-copy-paulis",
+      "date": "2027-01-05",
+      "field": "Physics",
+      "subtopic": "quantum information",
+      "type": "solved",
+      "title": "What is a quantum memory worth?",
+      "minutes": 20,
+      "context": "You can prepare an unknown $n$-qubit state $\\rho$ again and again, and want to learn many of its properties from few copies. Set $d=2^n$.\n\nA Pauli string $P$ is a tensor product of $I,X,Y,Z$. There are $4^n=d^2$ of them. Any two either commute or anticommute, $P^2=I$, and $\\mathrm{tr}(PQ)=d\\,\\delta_{PQ}$. So every state expands as $\\rho=\\frac1d\\sum_P \\mathrm{tr}(P\\rho)P$.\n\nWithout quantum memory, you measure one copy at a time, though the choice of measurement may depend on earlier outcomes. A general such measurement can be taken as elements $w_x d\\,|\\psi_x\\rangle\\langle\\psi_x|$ with $\\sum_x w_x=1$.\n\nWith quantum memory, you may hold one copy until the next arrives and measure both jointly.\n\nUseful tools: Hoeffding's inequality, the union bound, and the fact that two output distributions can only be told apart if their total variation distance is of order one. The question matters for near-term experiments, where coherent storage is the scarce resource.",
+      "statement": "The goal is to estimate $|\\mathrm{tr}(P\\rho)|$ for all $4^n$ strings to constant accuracy.\n\n(a) Give a protocol using joint measurements on two copies, and bound the number of copies.\n\n(b) Show that single-copy measurements need exponentially many. Consider telling apart $\\rho=I/d$ from $\\rho=(I+0.9\\,sP)/d$, with $P\\ne I$ and sign $s=\\pm1$ both random and unknown.",
+      "hints": [
+        "Incompatibility of the observables is the obstacle. Is there a related family on two copies with no such obstacle? In (b), ask how much one outcome can reveal about an unknown $P$.",
+        "Study the operators $P\\otimes P$. For (b), average over $s$ first, then over $P$, the squared quantity $\\langle\\psi|P|\\psi\\rangle^2$.",
+        "The $P\\otimes P$ all commute, so one basis measures them all. For (b), evaluate $\\sum_P\\langle\\psi|P|\\psi\\rangle^2$ exactly using the expansion of $|\\psi\\rangle\\langle\\psi|$."
+      ],
+      "reveal": {
+        "answer": "**(a)** The operators $P\\otimes P$ all commute: two sign flips cancel. Their shared eigenbasis is the Bell basis, pairing qubit $k$ of one copy with qubit $k$ of the other. Each shot on $\\rho\\otimes\\rho$ gives $\\pm1$ for every $P$ at once, with mean $\\mathrm{tr}(P\\rho)^2$. Hoeffding and a union bound over $4^n$ strings give $O(n/\\epsilon^4)$ copies for accuracy $\\epsilon$.\n\n**(b)** Write $z=\\langle\\psi_x|P|\\psi_x\\rangle$. Outcome $x$ has likelihood ratio $1+0.9sz$, whose first-order term averages to zero over $s$. Purity gives $\\sum_{P\\ne I}z^2=d-1$, so $\\mathbb{E}_P z^2=1/(d+1)$.\n\nFor adaptive strategies, let $L$ be the average over $(P,s)$ of the product of these ratios along $T$ outcomes. By Jensen, $L\\ge\\exp(\\mathbb{E}\\sum_t\\tfrac12\\log(1-0.81z_t^2))$, so $1-L\\le C\\,\\mathbb{E}_P\\sum_t z_t^2$ for a constant $C$. Averaging over outcomes under $I/d$ bounds the total variation by $CT/(d+1)$. Hence $T=\\Omega(2^n)$.\n\n**Proven in the literature.** Chen, Cotler, Huang and Li show that with $k$ qubits of memory, $\\Omega(2^{(n-k)/3})$ copies are needed for the all-Paulis task, while $n$ qubits allow $O(n)$. Their exponent covers limited memory; the direct argument above is sharper at $k=0$ for this test.",
+        "key_ideas": [
+          "$P\\otimes P$ commute even when the $P$ do not",
+          "Random signs cancel first-order information",
+          "A fixed state has only $1/(d+1)$ average squared overlap with a random Pauli",
+          "A one-sided likelihood bound handles adaptivity"
+        ],
+        "push_further": [
+          "How does the separation degrade when the Bell measurement or the stored copy is noisy, and at what noise rate does it stop being useful at 50 qubits?",
+          "For structured sets of Paulis, such as local ones in a fermionic encoding, what is the exact memory and sample trade-off?"
+        ],
+        "sources": [
+          {"title": "Exponential separations between learning with and without quantum memory", "url": "https://arxiv.org/pdf/2111.05881", "year": 2021}
+        ]
+      }
+    },
+    {
+      "id": "2027-01-06-union-closed-entropy",
+      "date": "2027-01-06",
+      "field": "Mathematics",
+      "subtopic": "combinatorics",
+      "type": "solved",
+      "title": "A popular element in union-closed families",
+      "minutes": 20,
+      "context": "A family $\\mathcal F$ of subsets of $\\{1,\\dots,n\\}$ is union-closed if $X\\cup Y\\in\\mathcal F$ whenever $X,Y\\in\\mathcal F$. Assume $\\mathcal F\\ne\\{\\emptyset\\}$.\n\nFrankl conjectured in 1979 that some element lies in at least half the sets. It is simple to state and resisted decades of work: until 2022 the best general guarantees shrank like $1/\\log|\\mathcal F|$. The half conjecture is still open.\n\nThis problem asks for the first step beyond that: a fraction independent of $n$ and $|\\mathcal F|$.\n\nTools. For a discrete random variable, $H(X)=-\\sum p(x)\\log p(x)$. The chain rule says $H(X_1,\\dots,X_n)=\\sum_i H(X_i\\mid X_{<i})$. Conditioning on more information never increases entropy. For a bit with $\\Pr[1]=p$, the entropy is $h(p)$, which is concave, symmetric about $1/2$, and increasing below $1/2$.\n\nA set can be viewed as a bit vector, with bit $i$ recording membership of element $i$. A random set then has coordinates that may be strongly dependent.",
+      "statement": "Prove, or sketch convincingly, that there is an absolute constant $c>0$ such that some element lies in at least $c|\\mathcal F|$ sets. Use entropy.\n\n(a) Reduce the claim to an inequality about single bits.\n\n(b) What is the largest $c$ your reduction could possibly give? Justify the limit with an example distribution of bits.",
+      "hints": [
+        "Sample sets at random from $\\mathcal F$. Closure under union constrains where the union of two samples can land, and so how much entropy it can have.",
+        "Take $A,B$ independent and uniform. Assume every element is rare and compare $H(A\\cup B)$ with $H(A)$ one coordinate at a time.",
+        "Condition coordinate $i$ on both histories $A_{<i},B_{<i}$. The two bits become independent with random biases $p,q$, and you must compare $\\mathbb E\\,h(p+q-pq)$ with $\\mathbb E\\,h(p)$."
+      ],
+      "reveal": {
+        "answer": "Since $A\\cup B\\in\\mathcal F$, $H(A\\cup B)\\le\\log|\\mathcal F|=H(A)$. So it suffices to show that if every element has frequency at most $c$, then $H(A\\cup B)>H(A)$.\n\nBy the chain rule and conditioning, $H(A\\cup B)\\ge\\sum_i H((A\\cup B)_i\\mid A_{<i},B_{<i})$. So we need $\\mathbb E\\,h(p+q-pq)\\ge K\\,\\mathbb E\\,h(p)$ with $K>1$, for i.i.d. $p,q$ with mean at most $c$.\n\n**A proof at $c=0.01$** (Gilmer). Call $p$ small if $p\\le0.1$; by Markov this has probability at least $0.9$. If both are small, $h(p+q-pq)\\ge1.4\\,\\frac{h(p)+h(q)}2$ (checked numerically in the paper). If only $p$ is small, concavity gives $h(p+q-pq)\\ge(1-p)h(q)\\ge0.9\\,h(q)$. Drop the case where both are large. Adding up, $K=1.26$.\n\n**Limit.** If $p=q=c$ always, the method needs $h(2c-c^2)>h(c)$, which fails once $2c-c^2\\ge1-c$, that is at $c=(3-\\sqrt5)/2\\approx0.38$.\n\n**Since then.** A later note on Gilmer's paper reports that follow-up works proved the sharp bit inequality, giving about $0.38$. Going further needs something other than two independent samples. Frankl's $1/2$ remains open. I did not open the follow-up papers themselves.",
+        "key_ideas": [
+          "The uniform distribution already has maximum entropy, so the union cannot gain",
+          "Revealing both histories makes the two current bits independent",
+          "The global statement reduces to a scalar inequality in two random biases",
+          "The threshold $0.38$ is a limit of independent sampling, not of the conjecture"
+        ],
+        "push_further": [
+          "Which couplings of $A$ and $B$ keep a per-coordinate argument valid and push past $0.38$, and what is the best such coupling?",
+          "What does the same method give for approximately union-closed families, and which near-extremal families are stable?"
+        ],
+        "sources": [
+          {"title": "A constant lower bound for the union-closed sets conjecture", "url": "https://arxiv.org/pdf/2211.09055", "year": 2022}
+        ]
+      }
+    },
+    {
+      "id": "2027-01-07-flow-target-noise",
+      "date": "2027-01-07",
+      "field": "AI/ML",
+      "subtopic": "generative AI",
+      "type": "solved",
+      "title": "Is the noisy target why flow models generalise?",
+      "minutes": 20,
+      "context": "Flow matching trains a velocity field that carries noise to data. Draw $x_0\\sim N(0,I_d)$, a data point $x_1$, and $t$ uniform on $[0,1]$. Set $x_t=(1-t)x_0+tx_1$ and minimise\n\n$$\\mathbb E\\,\\|u_\\theta(x_t,t)-(x_1-x_0)\\|^2 .$$\n\nTo sample, start from noise and integrate $\\dot x=u_\\theta(x,t)$ from $0$ to $1$.\n\nIn practice $x_1$ is drawn from a finite training set $x^{(1)},\\dots,x^{(n)}$. Well-trained models nevertheless produce new images, and why they do is debated.\n\nOne proposed explanation: the regression target $x_1-x_0$ is random given $(x_t,t)$, and this noise, much like noise in SGD, keeps the network from fitting the training set exactly.\n\nUseful facts: squared loss is minimised by a conditional expectation, and in high dimension, norms of random vectors concentrate tightly around their typical value.\n\nFor scale, CIFAR-10 has $d=3072$ and $n=5\\times10^4$. With pixels in $[-1,1]$, take two different images to differ by about $0.7$ per coordinate in root mean square.",
+      "statement": "(a) For the finite training set, find the exact minimiser $u^*(x,t)$ over all functions. What would sampling with it produce?\n\n(b) Test the noise explanation. Estimate the time $t$ after which the target is essentially determined by $x_t$ for CIFAR-10. What does this imply, and what experiment would settle it?",
+      "hints": [
+        "Ask how uncertain you are about which training point produced a given $x_t$.",
+        "Bayes' rule gives weights over training points. Compare the log-weight of the true source with that of another point, for a typical $x_t$.",
+        "The log-weight gap has a mean that grows as the square of $t\\|\\Delta\\|/(1-t)$ and a Gaussian fluctuation linear in it. The gap must beat $\\log n$."
+      ],
+      "reveal": {
+        "answer": "**Derived.** $u^*(x,t)=\\sum_i\\lambda_i\\,\\frac{x^{(i)}-x}{1-t}$, with $\\lambda=\\mathrm{softmax}_i\\left(-\\frac{\\|x-tx^{(i)}\\|^2}{2(1-t)^2}\\right)$. Its flow reproduces the training distribution: pure memorisation.\n\nFor $x_t$ built from $x^{(1)}$, let $\\Delta=x^{(1)}-x^{(j)}$ and $r=t\\|\\Delta\\|/(1-t)$. The log-weight of $j$ relative to $1$ is $-r^2/2-rZ$, with $Z\\sim N(0,1)$. All $n$ rivals are negligible roughly when $r>\\sqrt{2\\log n}\\approx4.7$. Here $\\|\\Delta\\|\\approx39$, so $t/(1-t)\\approx0.12$ and $t\\approx0.1$. This is a rough estimate. Beyond it $u^*\\approx(x^{(1)}-x_t)/(1-t)=x_1-x_0$, so the target is hardly noisy over most of $[0,1]$.\n\n**Shown by experiment** (Bertrand et al.). Regressing onto a Monte Carlo estimate of $u^*$, using 128 to 1000 samples, matched or slightly beat the usual loss in FID on CIFAR-10 and CelebA-64, with no error bars reported. They also followed $u^*$ up to time $\\tau$ and the network afterwards. For $\\tau\\le0.2$ samples stayed as diverse as the model's; for $\\tau\\ge0.4$ they were nearly the memorised ones.\n\n**Conclusion of the authors.** Target noise is not the main cause. Generalisation comes from the network failing to fit $u^*$, especially early on. This evidence is empirical, and why that failure yields good images is not explained.",
+        "key_ideas": [
+          "The optimal field is a softmax average over training points and it memorises",
+          "In high dimension the posterior collapses onto one point very early",
+          "Remove the noise from the target and see whether generalisation survives",
+          "Swap fields over time intervals to locate where novelty is decided"
+        ],
+        "push_further": [
+          "Which property of the architecture determines the error $u_\\theta-u^*$ in the early window, and can it predict which new images appear?",
+          "How does the critical time and the onset of memorisation scale with $n$ for data on a low-dimensional manifold?"
+        ],
+        "sources": [
+          {"title": "On the Closed-Form of Flow Matching: Generalization Does Not Arise from Target Stochasticity", "url": "https://www.arxiv.org/pdf/2506.03719", "year": 2025}
+        ]
+      }
+    },
+    {
+      "id": "2027-01-09-log-rank",
+      "date": "2027-01-09",
+      "field": "Mathematics",
+      "subtopic": "linear algebra and communication complexity",
+      "type": "open",
+      "title": "Does low rank mean cheap communication?",
+      "minutes": 20,
+      "context": "Alice holds a row $x$ and Bob a column $y$ of a known 0/1 matrix $M$. They exchange bits to compute $M(x,y)$. Let $D(M)$ be the fewest bits a deterministic protocol needs in the worst case.\n\nA rectangle is a set of rows times a set of columns; it is monochromatic if $M$ is constant on it. A protocol using $c$ bits cuts $M$ into at most $2^c$ monochromatic rectangles. Each has rank at most one, so $D(M)\\ge\\log_2 r$, where $r$ is the real rank of $M$.\n\nThe log-rank conjecture of Lovasz and Saks (1988) says this is nearly the truth: $D(M)\\le(\\log r)^{O(1)}$ for $r\\ge2$. It links a purely algebraic quantity to a combinatorial one.\n\nThe naive protocol uses about $r$ bits, because a rank-$r$ Boolean matrix has at most $2^r$ distinct rows. A known reduction due to Nisan and Wigderson says that finding large monochromatic rectangles in every low-rank Boolean matrix is enough to build good protocols. The best general upper bounds are far from polylogarithmic.",
+      "statement": "(a) Suppose the ones of $M$ can be split into $k$ disjoint all-ones rectangles. Find a protocol with cost polynomial in $\\log k$.\n\n(b) The open part: by (a), it would suffice to get $\\log k\\le(\\log r)^{O(1)}$. Propose a route, or a route to a large monochromatic rectangle, and say precisely where it breaks.",
+      "hints": [
+        "Two disjoint rectangles cannot overlap both in their rows and in their columns.",
+        "Keep a list of rectangles that could still contain $(x,y)$, and try to halve it with one short message.",
+        "Every rectangle shares rows with at most half of the others, or columns with at most half. Let the player on the good side announce such a rectangle containing their input."
+      ],
+      "reveal": {
+        "answer": "**(a), proven.** Keep the live rectangles. Alice looks for one containing $x$ that shares rows with at most half of them, and names it. If Bob has $y$ in its columns, the answer is 1. If not, only rectangles sharing rows with it stay live, which includes any containing $(x,y)$. Otherwise Bob does the same with columns. If neither finds one, the answer is 0, since disjointness means a rectangle containing $(x,y)$ would have qualified for one of them. There are $O(\\log k)$ rounds of $O(\\log k)$ bits, so $O(\\log^2 k)$.\n\n**(b) is open.** A protocol of cost $c$ splits the ones into at most $2^c$ rectangles, so with (a) the conjecture is equivalent to $\\log k$ being polylogarithmic in $r$. Lovett (2016) proved $D=O(\\sqrt r\\log r)$, and Sudakov and Tomon (2023) $O(\\sqrt r)$.\n\nA preprint of November 2026 claims $O(r^{1/2-5\\times10^{-6}})$. It says earlier tools (the $\\gamma_2$ norm and discrepancy) work for any matrix with entries in $[0,1]$ and therefore cannot pass $\\sqrt r$. Its new argument uses Booleanness through $S(x,y)^2=1$ for the sign matrix, third-moment tensors and hypercontractivity. I saw only its abstract page, found no review of it, and treat it as unverified.\n\n**Where it sticks (my view).** Rank is stable under real linear combinations, while being 0/1 is a rigid condition that averaging arguments tend to discard.",
+        "key_ideas": [
+          "Disjointness lets one message halve the candidates",
+          "The conjecture is a statement about covering or partitioning by rectangles",
+          "Any method that also works for real entries in $[0,1]$ faces a $\\sqrt r$ barrier",
+          "An argument should use the identity that each sign entry squares to one"
+        ],
+        "push_further": [
+          "Which natural matrix classes (bounded sign rank, incidence structures, sparse or symmetric lifts) admit polylogarithmic rectangles, and by what mechanism?",
+          "Can the claimed tensor argument be simplified, iterated or checked to give a larger saving than $5\\times10^{-6}$?"
+        ],
+        "sources": [
+          {"title": "Breaking the Square-Root Barrier for the Log-Rank Conjecture", "url": "https://www.alphaxiv.org/abs/2612.log-rank-square-root-barrier", "year": 2026}
+        ]
+      }
+    },
+    {
+      "id": "2027-01-10-rlvr-exploration",
+      "date": "2027-01-10",
+      "field": "AI/ML",
+      "subtopic": "reinforcement learning",
+      "type": "active",
+      "title": "Exploring without paying for it",
+      "minutes": 15,
+      "context": "Reinforcement learning with verifiable rewards (RLVR) trains a language model on tasks where a program can check the answer, such as maths with known results. For a problem $q$, the model samples $K$ rollouts $y_k\\sim\\pi_\\theta(\\cdot\\mid q)$, receives $R_k\\in\\{0,1\\}$, and follows a policy gradient\n\n$$\\frac1K\\sum_k (R_k-b)\\,\\nabla_\\theta\\log\\pi_\\theta(y_k\\mid q),$$\n\nwith $b$ often the mean reward of the group. DAPO is one widely used variant.\n\nThe model can only reinforce what it samples. A common remedy from RL is a novelty bonus. Random network distillation, for example, rewards inputs on which a trained predictor poorly matches a frozen random network, here applied to the model's hidden states.\n\nThe difficulty is that the verifier measures a narrow slice of what a language model can do. Anything outside that slice can change during training without the reward noticing, and extra incentives to behave differently may add to the drift. How to gain exploration safely is under active study.",
+      "statement": "Let $p$ be the chance that one rollout solves $q$.\n\n(a) With group-mean baseline, how often does a step give any gradient for $q$? What does this mean for rare kinds of solution?\n\n(b) Design a pipeline that benefits from a novelty bonus while limiting damage to general ability. Name the control experiment that would show exploration is the cause of any gain.",
+      "hints": [
+        "Ask when every $R_k-b$ vanishes. Then ask whether the model you explore with must be the model you ship.",
+        "Separate finding solutions from learning them: one policy may be used only as a source of data.",
+        "Train a disposable explorer with the bonus, filter what it produces, and transfer to a fresh copy of the base model. Think about which single change to the explorer would isolate the bonus."
+      ],
+      "reveal": {
+        "answer": "**(a), derived.** The gradient is zero when all rewards agree, so a signal occurs with probability $1-p^K-(1-p)^K$. For $Kp\\ll1$ this is about $Kp$: with $p=10^{-3}$ and $K=8$, under 1% of steps. A solution type never sampled is never credited.\n\n**(b), one tested design** (Punjwani and Goldblum, 2026). Train explorers from the base model with DAPO, adding the bonus to correct rollouts. Filter their output for correctness, loops and length, keeping the shortest solution per problem. Fit a fresh student to these by supervised learning, then run DAPO with the correctness reward only.\n\n**Shown by experiment.** Mean pass@1 on five maths benchmarks for Qwen3-1.7B rose from 45.63 (DAPO) to 51.81. DAPO with four times the steps reached 47.28. Qwen3-4B went from 62.58 to 66.50. Adding the bonus directly to DAPO pushed general benchmarks below the base model; the two-stage method did not. Gains levelled off beyond three explorers and four rounds. The paper offers no theory.\n\n**My view.** A bonus given only to correct rollouts diversifies known successes; it does little when $p\\approx0$. The key control is the same pipeline with bonus weight zero, to separate novelty from the effects of filtering, short solutions and supervised restarts. I did not find that control in what I read.",
+        "key_ideas": [
+          "Sparse reward gives a signal at a rate near $Kp$",
+          "Keep the explorer separate from the deployed model",
+          "Measure abilities the reward does not cover",
+          "Compare at equal compute and with the bonus switched off"
+        ],
+        "push_further": [
+          "How much of the gain comes from the bonus rather than from best-of-many filtering with independent random seeds?",
+          "Is there a bonus that raises the chance of a first correct solution on problems where the base model has $p\\approx0$, without rewarding nonsense?"
+        ],
+        "sources": [
+          {"title": "Decoupling Exploration from Optimization in RLVR", "url": "https://arxiv.org/pdf/2610.10536", "year": 2026}
+        ]
+      }
+    }
+  ],
+  "used": [
+    "2027-01-04 | AI/ML | KV caching | exact error from evicting KV entries and how to train eviction gates",
+    "2027-01-05 | Physics | quantum information | estimating all Pauli magnitudes with and without two-copy measurements",
+    "2027-01-06 | Mathematics | combinatorics | entropy proof of a constant fraction for union-closed families",
+    "2027-01-07 | AI/ML | generative AI | whether noisy targets explain flow matching generalisation",
+    "2027-01-09 | Mathematics | linear algebra and communication complexity | log-rank conjecture and rectangle partitions",
+    "2027-01-10 | AI/ML | reinforcement learning | gaining exploration in RLVR without damaging general ability"
+  ]
+}
