@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "week_start": "2027-01-04",
+  "week_start": "2026-12-28",
   "problems": [
     {
-      "id": "2027-01-04-kv-safe-to-drop",
-      "date": "2027-01-04",
+      "id": "2026-12-28-kv-safe-to-drop",
+      "date": "2026-12-28",
       "field": "AI/ML",
       "subtopic": "KV caching",
       "type": "active",
@@ -35,8 +35,8 @@
       }
     },
     {
-      "id": "2027-01-05-two-copy-paulis",
-      "date": "2027-01-05",
+      "id": "2026-12-29-two-copy-paulis",
+      "date": "2026-12-29",
       "field": "Physics",
       "subtopic": "quantum information",
       "type": "solved",
@@ -67,8 +67,8 @@
       }
     },
     {
-      "id": "2027-01-06-union-closed-entropy",
-      "date": "2027-01-06",
+      "id": "2026-12-30-union-closed-entropy",
+      "date": "2026-12-30",
       "field": "Mathematics",
       "subtopic": "combinatorics",
       "type": "solved",
@@ -99,8 +99,8 @@
       }
     },
     {
-      "id": "2027-01-07-flow-target-noise",
-      "date": "2027-01-07",
+      "id": "2026-12-31-flow-target-noise",
+      "date": "2026-12-31",
       "field": "AI/ML",
       "subtopic": "generative AI",
       "type": "solved",
@@ -131,8 +131,8 @@
       }
     },
     {
-      "id": "2027-01-09-log-rank",
-      "date": "2027-01-09",
+      "id": "2027-01-01-log-rank",
+      "date": "2027-01-01",
       "field": "Mathematics",
       "subtopic": "linear algebra and communication complexity",
       "type": "open",
@@ -163,8 +163,8 @@
       }
     },
     {
-      "id": "2027-01-10-rlvr-exploration",
-      "date": "2027-01-10",
+      "id": "2027-01-02-rlvr-exploration",
+      "date": "2027-01-02",
       "field": "AI/ML",
       "subtopic": "reinforcement learning",
       "type": "active",
@@ -196,11 +196,11 @@
     }
   ],
   "used": [
-    "2027-01-04 | AI/ML | KV caching | exact error from evicting KV entries and how to train eviction gates",
-    "2027-01-05 | Physics | quantum information | estimating all Pauli magnitudes with and without two-copy measurements",
-    "2027-01-06 | Mathematics | combinatorics | entropy proof of a constant fraction for union-closed families",
-    "2027-01-07 | AI/ML | generative AI | whether noisy targets explain flow matching generalisation",
-    "2027-01-09 | Mathematics | linear algebra and communication complexity | log-rank conjecture and rectangle partitions",
-    "2027-01-10 | AI/ML | reinforcement learning | gaining exploration in RLVR without damaging general ability"
+    "2026-12-28 | AI/ML | KV caching | exact error from evicting KV entries and how to train eviction gates",
+    "2026-12-29 | Physics | quantum information | estimating all Pauli magnitudes with and without two-copy measurements",
+    "2026-12-30 | Mathematics | combinatorics | entropy proof of a constant fraction for union-closed families",
+    "2026-12-31 | AI/ML | generative AI | whether noisy targets explain flow matching generalisation",
+    "2027-01-01 | Mathematics | linear algebra and communication complexity | log-rank conjecture and rectangle partitions",
+    "2027-01-02 | AI/ML | reinforcement learning | gaining exploration in RLVR without damaging general ability"
   ]
 }
